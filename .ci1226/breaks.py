@@ -8,7 +8,7 @@ B={
  'events skips 403/404': ('completeInvoiceLines(fetchCtx, obj); err != nil {\n','completeInvoiceLines(fetchCtx, obj); err != nil {\n						if isUnreadableObjectErr(err) {\n							continue\n						}\n'),
  'has_more stays true': ('	lines["has_more"] = false\n',''),
  'events mode not fixed': ('if tableName == "invoice" {','if tableName == "invoice_x" {'),
- 'list mode not fixed': ('completeInvoiceLines(ctx, inv); err','completeInvoiceLines(ctx, nil); err'),
+ 'list mode not fixed': ('completeInvoiceLines(ctx, inv); err','completeInvoiceLines(ctx, map[string]interface{}{"id": inv["id"]}); err'),
  'always asks': ('	if !hasMore {\n		return nil\n	}\n\n	invoiceID','	hasMore = true\n\n	invoiceID'),
  'background context': ('		params.Context = ctx\n		params.Limit = stripe.Int64(int64(defaultBatchSize))\n		params.StartingAfter','		params.Context = context.Background()\n		params.Limit = stripe.Int64(int64(defaultBatchSize))\n		params.StartingAfter'),
 }
