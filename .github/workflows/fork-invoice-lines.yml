@@ -1,0 +1,59 @@
+name: Fork checks 1226
+on:
+  push:
+    branches: ['ci/invoice-lines-1226*']
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SHA: 51372b6ab24b5556f862705dbbda6502a5008edb
+  BASE: 84ed6490f28f42751f0a17069190f4aba4eda0b4
+  INGESTR_DISABLE_TELEMETRY: "true"
+  DISABLE_TELEMETRY: "true"
+jobs:
+  checks:
+    name: ${{ matrix.t }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        t: [stripe, e2e, make-test, format-lint]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: |
+          cp -r .ci1226 /tmp/ci
+          git checkout -q $SHA && git update-ref refs/remotes/origin/main $BASE && git log --oneline -2
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version-file: 'go.mod'
+          cache-dependency-path: 'go.sum'
+      - name: stripe
+        if: matrix.t == 'stripe'
+        run: |
+          set +e +o pipefail
+          go version
+          go vet ./pkg/source/stripe || exit 1
+          echo "## green, -race"; go test -race -count=3 -v ./pkg/source/stripe > /tmp/g.txt 2>&1; c=$?; grep -c -- '^ *--- PASS' /tmp/g.txt; grep -- '--- FAIL\|DATA RACE\|^ok\|^FAIL\|_test.go' /tmp/g.txt | head -40; test $c = 0 || exit 1
+          echo "## red: new tests on main's stripe.go"; git checkout -q $BASE -- pkg/source/stripe/stripe.go
+          go test -count=1 -v ./pkg/source/stripe > /tmp/r.txt 2>&1 || true; grep -- '--- FAIL\|^ok\|^FAIL\|_test.go' /tmp/r.txt
+          git checkout -q $SHA -- pkg/source/stripe/stripe.go
+          echo "## deliberate breaks"; python3 /tmp/ci/breaks.py
+      - name: e2e
+        if: matrix.t == 'e2e'
+        run: |
+          make generate >/dev/null; go build -o /tmp/branch .
+          git checkout -q $BASE -- pkg/source/stripe/stripe.go; go build -o /tmp/main .
+          set +e; bash /tmp/ci/e2e.sh /tmp/ci/fake.py
+      - name: make test
+        if: matrix.t == 'make-test'
+        run: make test
+      - name: format and lint
+        if: matrix.t == 'format-lint'
+        run: |
+          make setup; make format; git diff --stat; git diff --exit-code; make lint
